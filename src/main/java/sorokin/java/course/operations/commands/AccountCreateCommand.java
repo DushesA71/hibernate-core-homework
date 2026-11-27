@@ -1,5 +1,8 @@
 package sorokin.java.course.operations.commands;
 
+import org.hibernate.Session;
+import org.hibernate.SessionFactory;
+import org.hibernate.Transaction;
 import org.springframework.stereotype.Component;
 import sorokin.java.course.account.Account;
 import sorokin.java.course.account.AccountService;
@@ -14,20 +17,34 @@ public class AccountCreateCommand implements OperationCommand {
     private final AccountService accountService;
     private final UserService userService;
     private final ConsoleInput consoleInput;
+    private final SessionFactory sessionFactory;
 
-    public AccountCreateCommand(AccountService accountService, UserService userService, ConsoleInput consoleInput) {
+    public AccountCreateCommand(AccountService accountService, UserService userService, ConsoleInput consoleInput, SessionFactory sessionFactory) {
         this.accountService = accountService;
         this.userService = userService;
         this.consoleInput = consoleInput;
+        this.sessionFactory = sessionFactory;
     }
 
     @Override
     public void execute() {
-        int userId = consoleInput.readPositiveInt("Enter user id:", "user id");
-        var user = userService.findUserById(userId);
-        Account account = accountService.createAccount(user);
-        user.getAccountList().add(account);
-        System.out.println("Account created: " + account);
+        try (Session session = sessionFactory.openSession()) {
+            Transaction tx = session.beginTransaction();
+            try{
+                int userId = consoleInput.readPositiveInt("Enter user id:", "user id");
+                var user = userService.findUserById(userId, session);
+                Account account = accountService.createAccount(user);
+                user.getAccountList().add(account);
+                System.out.println("Account created: " + account);
+                tx.commit();
+            } catch (Exception e){
+                tx.rollback();
+                throw e;
+            }
+        } catch (Exception e) {
+            throw new IllegalArgumentException(e.getMessage() + ": Account wasn't created");
+        }
+
     }
 
     @Override

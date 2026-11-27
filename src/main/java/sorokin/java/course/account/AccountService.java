@@ -1,5 +1,6 @@
 package sorokin.java.course.account;
 
+import org.hibernate.Session;
 import org.springframework.stereotype.Component;
 import sorokin.java.course.account.Account;
 import sorokin.java.course.user.User;
@@ -27,27 +28,27 @@ public class AccountService {
         if (user == null) {
             throw new IllegalArgumentException("user must not be null");
         }
-        idCounter++;
-        Account newAccount = new Account(idCounter, user.getId(), accountProperties.getDefaultAmount());
-        accountMap.put(idCounter, newAccount);
+        Account newAccount = new Account(user, accountProperties.getDefaultAmount());
         return newAccount;
     }
 
-    public Optional<Account> findAccountById(Integer id) {
+    public Optional<Account> findAccountById(Integer id, Session session) {
         validatePositiveId(id, "account id");
-        return Optional.ofNullable(accountMap.get(id));
+        var account = session.createQuery("SELECT DISTINCT a FROM Account a WHERE a.id = :id", Account.class)
+                .setParameter("id", id)
+                .getSingleResult();
+        return Optional.ofNullable(account);
     }
 
-    public List<Account> getUserAccounts(Integer userId) {
-        return accountMap.values().stream()
-                .filter(it -> userId.equals(it.getUserId()))
-                .toList();
+    public List<Account> getUserAccounts(Integer userId, Session session) {
+        return session.createQuery("SELECT DISTINCT a FROM Account a", Account.class).stream().filter
+                (it -> userId.equals(it.getUserId())).toList();
     }
 
-    public void withdraw(Integer fromAccountId, Integer amount) {
+    public void withdraw(Integer fromAccountId, Integer amount, Session session) {
         validatePositiveId(fromAccountId, "account id");
         validatePositiveAmount(amount);
-        Account account = findAccountById(fromAccountId)
+        Account account = findAccountById(fromAccountId, session)
                 .orElseThrow(() -> new IllegalArgumentException("No such account: id=%s".formatted(fromAccountId)));
 
         if (amount > account.getMoneyAmount()) {
@@ -59,21 +60,22 @@ public class AccountService {
         account.setMoneyAmount(account.getMoneyAmount() - amount);
     }
 
-    public void deposit(Integer toAccountId, Integer amount) {
+    public void deposit(Integer toAccountId, Integer amount, Session session) {
         validatePositiveId(toAccountId, "account id");
         validatePositiveAmount(amount);
-        Account account = findAccountById(toAccountId)
+        System.out.println("deposit" + amount + " to account " + toAccountId);
+        Account account = findAccountById(toAccountId, session)
                 .orElseThrow(() -> new IllegalArgumentException("No such account: id=%s".formatted(toAccountId)));
 
         account.setMoneyAmount(account.getMoneyAmount() + amount);
     }
 
-    public Account closeAccount(Integer accountId) {
+    public Account closeAccount(Integer accountId, Session session) {
         validatePositiveId(accountId, "account id");
-        Account accountToClose = findAccountById(accountId)
+        Account accountToClose = findAccountById(accountId, session)
                 .orElseThrow(() -> new IllegalArgumentException("No such account: id=%s".formatted(accountId)));
         var userId = accountToClose.getUserId();
-        var userAccounts = getUserAccounts(userId);
+        var userAccounts = getUserAccounts(userId, session);
         if (userAccounts.size() == 1) {
             throw new IllegalStateException("Can't close the only one account");
         }
@@ -88,16 +90,16 @@ public class AccountService {
         return accountToClose;
     }
 
-    public void transfer(int fromAccountId, int toAccountId, int amount) {
+    public void transfer(int fromAccountId, int toAccountId, int amount, Session session) {
         validatePositiveId(fromAccountId, "source account id");
         validatePositiveId(toAccountId, "target account id");
         validatePositiveAmount(amount);
         if (fromAccountId == toAccountId) {
             throw new IllegalArgumentException("source and target account id must be different");
         }
-        Account accountFrom = findAccountById(fromAccountId)
+        Account accountFrom = findAccountById(fromAccountId, session)
                 .orElseThrow(() -> new IllegalArgumentException("No such account: id=%s".formatted(fromAccountId)));
-        Account accountTo = findAccountById(toAccountId)
+        Account accountTo = findAccountById(toAccountId, session)
                 .orElseThrow(() -> new IllegalArgumentException("No such account: id=%s".formatted(toAccountId)));
 
         if (amount > accountFrom.getMoneyAmount()) {

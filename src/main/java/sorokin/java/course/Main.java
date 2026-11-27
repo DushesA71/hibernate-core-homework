@@ -1,13 +1,14 @@
 package sorokin.java.course;
 
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import sorokin.java.course.config.ApplicationConfiguration;
 import sorokin.java.course.console.OperationsConsoleListener;
 
 public class Main {
     public static void main(String[] args) {
-        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext("sorokin.java.course")) {
-            OperationsConsoleListener consoleListener = context.getBean(OperationsConsoleListener.class);
-            consoleListener.runBank();
-        }
+        AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(ApplicationConfiguration.class);
+        OperationsConsoleListener operationConsoleListener = context.getBean(OperationsConsoleListener.class);
+        operationConsoleListener.runBank();
+        context.close();
     }
 }

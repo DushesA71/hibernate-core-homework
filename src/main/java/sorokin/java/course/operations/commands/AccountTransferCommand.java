@@ -1,5 +1,8 @@
 package sorokin.java.course.operations.commands;
 
+import org.hibernate.Session;
+import org.hibernate.SessionFactory;
+import org.hibernate.Transaction;
 import org.springframework.stereotype.Component;
 import sorokin.java.course.account.AccountService;
 import sorokin.java.course.console.ConsoleInput;
@@ -11,22 +14,30 @@ public class AccountTransferCommand implements OperationCommand {
 
     private final AccountService accountService;
     private final ConsoleInput consoleInput;
+    private final SessionFactory sessionFactory;
 
-    public AccountTransferCommand(AccountService accountService, ConsoleInput consoleInput) {
+    public AccountTransferCommand(AccountService accountService, ConsoleInput consoleInput, SessionFactory sessionFactory) {
         this.accountService = accountService;
         this.consoleInput = consoleInput;
+        this.sessionFactory = sessionFactory;
     }
 
     @Override
     public void execute() {
-        int fromAccountId = consoleInput.readPositiveInt("Enter source account id:", "source account id");
-        int toAccountId = consoleInput.readPositiveInt("Enter target account id:", "target account id");
-        if (fromAccountId == toAccountId) {
-            throw new IllegalArgumentException("source and target account id must be different");
+        try (Session session = sessionFactory.openSession()) {
+            Transaction tx = session.beginTransaction();
+            int fromAccountId = consoleInput.readPositiveInt("Enter source account id:", "source account id");
+            int toAccountId = consoleInput.readPositiveInt("Enter target account id:", "target account id");
+            if (fromAccountId == toAccountId) {
+                throw new IllegalArgumentException("source and target account id must be different");
+            }
+            int amount = consoleInput.readPositiveInt("Enter amount:", "amount");
+            accountService.transfer(fromAccountId, toAccountId, amount, session);
+            tx.commit();
+            System.out.println("Transfer completed from account " + fromAccountId + " to account " + toAccountId + ".");
+        } catch (Exception e) {
+            throw new IllegalArgumentException(e.getMessage() + ": AccountTransfer is declined");
         }
-        int amount = consoleInput.readPositiveInt("Enter amount:", "amount");
-        accountService.transfer(fromAccountId, toAccountId, amount);
-        System.out.println("Transfer completed from account " + fromAccountId + " to account " + toAccountId + ".");
     }
 
     @Override
