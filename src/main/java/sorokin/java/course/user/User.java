@@ -2,17 +2,26 @@ package sorokin.java.course.user;
 
 import java.util.List;
 
+import jakarta.persistence.*;
 import sorokin.java.course.account.Account;
 
+@Entity
+@Table(name = "users")
 public class User {
-    private final int id;
-    private final String login;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private int id;
+    @Column(name = "login", nullable = false, unique = true)
+    private String login;
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Account> accountList;
 
-    public User(int id, String login, List<Account> accountList) {
-        this.id = id;
+    protected User(){
+
+    }
+
+    public User(String login) {
         this.login = login;
-        this.accountList = accountList;
     }
 
     public int getId() {
